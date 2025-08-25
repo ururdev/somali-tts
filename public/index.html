@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Somali Text-to-Speech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root{
+      --bg:#f7f7fb; --panel:#ffffff; --text:#111827; --muted:#6b7280; --border:#e5e7eb;
+      --primary:#2563eb; --primary-2:#1e40af; --ok:#16a34a; --warn:#f59e0b; --danger:#dc2626;
+    }
+    [data-theme="dark"]{
+      --bg:#0b1220; --panel:#111827; --text:#f8fafc; --muted:#9ca3af; --border:#1f2937;
+      --primary:#3b82f6; --primary-2:#1d4ed8; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+    .container{max-width:920px;margin:28px auto;padding:0 16px}
+    .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .brand{display:flex;align-items:center;gap:10px}
+    .logo{width:34px;height:34px;border-radius:12px;background:radial-gradient(circle at 30% 30%, #34d399, #10b981 40%, #0ea5e9);box-shadow:0 8px 24px rgba(16,185,129,.35)}
+    .title{font-size:clamp(22px,3.6vw,30px);font-weight:800;letter-spacing:-.02em}
+    .sub{color:var(--muted);margin-top:4px}
+    .btn{border:1px solid var(--border);background:var(--panel);color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer}
+    .btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .btn.primary:disabled{opacity:.6;cursor:not-allowed}
+    .switch{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.05)}
+    label{font-weight:600;font-size:14px;margin:8px 0 6px;display:block}
+    textarea{width:100%;min-height:160px;border:1px solid var(--border);border-radius:12px;background:transparent;color:var(--text);padding:12px;font-size:16px;line-height:1.5}
+    select,input[type="range"]{width:100%}
+    .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+    .counter{font-size:13px;color:var(--muted);margin-top:6px}
+    .counter.warn{color:var(--warn)} .counter.danger{color:var(--danger)}
+    .status{min-height:22px;color:var(--danger);margin-top:10px}
+    .audio{width:100%;margin-top:12px}
+    .stack{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+    .history{margin-top:22px}
+    .hist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .chip{font-size:12px;color:var(--muted);border:1px solid var(--border);padding:2px 8px;border-radius:999px}
+    .canvas-wrap{margin-top:10px;border:1px dashed var(--border);border-radius:12px;padding:8px}
+    @media (max-width:480px){ textarea{min-height:200px} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <div class="title">Somali Text-to-Speech</div>
+          <div class="sub">Convert Somali text into natural-sounding speech.</div>
+        </div>
+      </div>
+      <label class="switch">
+        <input id="themeToggle" type="checkbox"/>
+        <span>Dark mode</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <label for="text">Somali Text</label>
+      <textarea id="text" placeholder="Tusaale: Asc saaxiib, sidee tahay maanta?"></textarea>
+      <div id="charCounter" class="counter">0 / 3000</div>
+
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label for="voice">Voice</label>
+          <select id="voice">
+            <option value="so-SO-UbaxNeural" selected>Ubax</option>
+            <option value="so-SO-MuuseNeural">Muuse</option>
+          </select>
+        </div>
+        <div>
+          <label for="rate">Speed <span class="chip" id="rateVal">1.0×</span></label>
+          <input id="rate" type="range" min="0.5" max="1.5" step="0.05" value="1.0"/>
+        </div>
+        <div>
+          <label for="pitch">Tone <span class="chip" id="pitchVal">0 st</span></label>
+          <input id="pitch" type="range" min="-6" max="6" step="1" value="0"/>
+        </div>
+        <div>
+          <label for="format">Format</label>
+          <select id="format">
+            <option value="mp3" selected>MP3 (small)</option>
+            <option value="wav">WAV (larger)</option>
+          </select>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <label class="switch"><input id="autoplay" type="checkbox" checked/> <span>Autoplay</span></label>
+        </div>
+      </div>
+
+      <div class="stack">
+        <button id="generate" class="btn primary">Generate</button>
+        <button id="clearText" class="btn">Clear</button>
+        <a id="download" class="btn" href="#" download="somali-tts.mp3">Download</a>
+      </div>
+
+      <div class="status" id="status"></div>
+
+      <audio id="player" class="audio" controls></audio>
+      <div class="canvas-wrap">
+        <canvas id="wave" height="64" style="width:100%"></canvas>
+      </div>
+    </div>
+
+    <div class="history">
+      <h3 style="margin:14px 0 8px">History</h3>
+      <div id="hist" class="hist-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    const textEl = document.getElementById('text');
+    const counterEl = document.getElementById('charCounter');
+    const voiceEl = document.getElementById('voice');
+    const rateEl = document.getElementById('rate');
+    const pitchEl = document.getElementById('pitch');
+    const formatEl = document.getElementById('format');
+    const autoplayEl = document.getElementById('autoplay');
+    const generateBtn = document.getElementById('generate');
+    const clearBtn = document.getElementById('clearText');
+    const statusEl = document.getElementById('status');
+    const player = document.getElementById('player');
+    const download = document.getElementById('download');
+    const waveCanvas = document.getElementById('wave');
+    const rateVal = document.getElementById('rateVal');
+    const pitchVal = document.getElementById('pitchVal');
+    const themeToggle = document.getElementById('themeToggle');
+    const histEl = document.getElementById('hist');
+
+    const MAX = 3000;
+    const HISTORY_MAX = 10;
+
+    // Theme
+    themeToggle.checked = localStorage.getItem('theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', themeToggle.checked ? 'dark' : 'light');
+    themeToggle.addEventListener('change', () => {
+      const mode = themeToggle.checked ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', mode);
+      localStorage.setItem('theme', mode);
+    });
+
+    // Character counter
+    function updateCounter(){
+      const n = textEl.value.length;
+      counterEl.textContent = `${n.toLocaleString()} / ${MAX}`;
+      counterEl.classList.toggle('warn', n > MAX * 0.85 && n <= MAX);
+      counterEl.classList.toggle('danger', n > MAX);
+    }
+    textEl.addEventListener('input', updateCounter);
+    updateCounter();
+
+    // Sliders display
+    function updateRatePitchLabels() {
+      rateVal.textContent = `${Number(rateEl.value).toFixed(2)}×`;
+      const st = Number(pitchEl.value);
+      pitchVal.textContent = `${st >= 0 ? '+' : ''}${st} st`;
+    }
+    rateEl.addEventListener('input', updateRatePitchLabels);
+    pitchEl.addEventListener('input', updateRatePitchLabels);
+    updateRatePitchLabels();
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        generate();
+      }
+      if (e.key === 'Escape') {
+        player.pause();
+      }
+    });
+
+    // Clear button
+    clearBtn.addEventListener('click', () => { textEl.value=''; updateCounter(); textEl.focus(); });
+
+    // Waveform via Web Audio API
+    let audioCtx, analyser, dataArray, rafId;
+    function startWaveform() {
+      if (!player.src) return;
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+      }
+      const src = audioCtx.createMediaElementSource(player);
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      drawWave();
+    }
+    function drawWave(){
+      const ctx = waveCanvas.getContext('2d');
+      const w = waveCanvas.width = waveCanvas.clientWidth;
+      const h = waveCanvas.height;
+      analyser.getByteTimeDomainData(dataArray);
+      ctx.clearRect(0,0,w,h);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#2563eb';
+      ctx.beginPath();
+      const slice = w / dataArray.length;
+      for (let i=0; i<dataArray.length; i++){
+        const x = i * slice;
+        const y = (dataArray[i]/128.0) * h/2;
+        i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      rafId = requestAnimationFrame(drawWave);
+    }
+    player.addEventListener('play', () => { cancelAnimationFrame(rafId); startWaveform(); });
+    player.addEventListener('pause', () => cancelAnimationFrame(rafId));
+    player.addEventListener('ended', () => cancelAnimationFrame(rafId));
+
+    // History
+    const history = JSON.parse(localStorage.getItem('history') || '[]');
+    function renderHistory(){
+      histEl.innerHTML = '';
+      for (const item of history) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div style="font-weight:600;margin-bottom:6px">${item.title}</div>
+          <div class="chip">${item.voice}</div>
+          <div class="chip">${item.format.toUpperCase()}</div>
+          <div class="stack" style="margin-top:8px">
+            <button class="btn play">Play</button>
+            <a class="btn" href="${item.url}" download="${item.filename}">Download</a>
+          </div>
+        `;
+        card.querySelector('.play').addEventListener('click', () => {
+          player.src = item.url;
+          player.play();
+        });
+        histEl.appendChild(card);
+      }
+    }
+    renderHistory();
+
+    function titleFrom(text){
+      const clean = text.replace(/\s+/g,' ').trim();
+      return clean.slice(0,48) + (clean.length>48 ? '…' : '');
+    }
+
+    function niceFilename(text, voice, format){
+      const base = text.replace(/\s+/g,' ').trim().slice(0,32)
+        .replace(/[^\p{L}\p{N}\s-]/gu,'').replace(/\s+/g,'-').toLowerCase() || 'somali-tts';
+      const d = new Date();
+      const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const v = voice.includes('Muuse') ? 'muuse' : (voice.includes('Ubax') ? 'ubax' : (voice.toLowerCase().includes('muuse')?'muuse':'ubax'));
+      return `${base}_${v}_${iso}.${format}`;
+    }
+
+    async function generate(){
+      const text = textEl.value.trim();
+      if (!text) { statusEl.textContent = 'Please enter some Somali text.'; return; }
+      if (text.length > MAX) { statusEl.textContent = `Text too long. Max ${MAX}.`; return; }
+
+      const voice = voiceEl.value;
+      const rate = Number(rateEl.value);
+      const semitones = Number(pitchEl.value);
+      const format = formatEl.value;
+
+      try{
+        generateBtn.disabled = true;
+        statusEl.textContent = 'Generating…';
+
+        const res = await fetch('/api/tts', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ text, voice, rate, semitones, format })
+        });
+
+        if(!res.ok){
+          const err = await res.json().catch(()=>({}));
+          throw new Error(err.error || `HTTP ${res.status}`);
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        player.src = url;
+
+        // Autoplay option
+        if (autoplayEl.checked) { await player.play().catch(()=>{}); }
+
+        const filename = niceFilename(text, voice, format);
+        download.href = url;
+        download.download = filename;
+
+        // Save to history (keep last 10)
+        history.unshift({ title: titleFrom(text), voice, format, url, filename, ts: Date.now() });
+        while (history.length > HISTORY_MAX) {
+          const old = history.pop();
+          URL.revokeObjectURL(old.url);
+        }
+        localStorage.setItem('history', JSON.stringify(history));
+        renderHistory();
+
+        statusEl.textContent = 'Done.';
+      }catch(e){
+        console.error(e);
+        statusEl.textContent = e.message || 'Failed to generate audio.';
+      }finally{
+        generateBtn.disabled = false;
+      }
+    }
+
+    generateBtn.addEventListener('click', generate);
+  </script>
+</body>
+</html>
